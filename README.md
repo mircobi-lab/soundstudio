@@ -2,10 +2,15 @@
 
 App iOS per esercitarsi con chitarra e pianoforte: carichi un brano (file audio o link diretto) e ottieni accordi semplificati sopra il testo, con riproduzione sincronizzata, rallentamento, trasposizione, capotasto, diagrammi, correzione manuale ed esportazione in ChordPro e PDF.
 
-Il progetto ha due parti:
+Il progetto ha tre parti, tutte con la grafica hardware MBStudio91 (telaio nero, serigrafia bianca, LED ambra per gli accordi, font Bebas Neue e Antonio):
 
 - `ios/` — l'app SwiftUI, un solo codice per iPhone, iPad (iOS 17+) e Mac (macOS 14+)
 - `server/` — il server di analisi in Python (Demucs, autochord, librosa, Whisper)
+- `web/` — la versione nel browser: un solo file `index.html`. Senza server riconosce accordi, tempo e tonalità direttamente sul computer (il file non viene inviato a nessuno); con il server aggiunge separazione della voce e testo
+
+## Compilazione automatica
+
+A ogni aggiornamento GitHub compila l'app per Mac e per iPhone (simulatore), controlla il server e pubblica nella pagina **Releases** l'app per Mac (`SoundStudio-mac.zip`) e la versione web (`SoundStudio-web.html`).
 
 L'analisi gira sul server perché separazione delle tracce e trascrizione sono troppo pesanti per il telefono.
 
@@ -88,3 +93,7 @@ server/
   app/pipeline.py             analisi audio
   Dockerfile, docker-compose.yml, Caddyfile, .env.example
 ```
+
+## Crediti grafici
+
+Font Bebas Neue (© Dharma Type) e Antonio (© Vernon Adams), SIL Open Font License 1.1 (`ios/SoundStudio/Fonts/OFL-*.txt`). Logo e icona © MBStudio91.

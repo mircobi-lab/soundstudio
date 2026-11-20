@@ -38,6 +38,7 @@ struct AddSongView: View {
                     Section("Prima di iniziare") {
                         Text(CopyrightNotice.text)
                         Button("Ho capito") { copyrightAccepted = true }
+                            .buttonStyle(.mbKey(led: MB.ledAmber))
                     }
                 }
 
@@ -51,8 +52,10 @@ struct AddSongView: View {
                         Button {
                             showImporter = true
                         } label: {
-                            Label("Scegli un file (mp3, wav, flac, m4a)", systemImage: "doc.badge.plus")
+                            Label("Scegli un file", systemImage: "doc.badge.plus")
                         }
+                        .buttonStyle(.mbKey(led: MB.ledAmber))
+                        Text("mp3 · wav · flac · m4a").font(MB.label(13)).foregroundStyle(MB.printDim)
                     } else {
                         TextField("https://…/brano.mp3", text: $linkText)
                             .urlInput()
@@ -60,6 +63,7 @@ struct AddSongView: View {
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                         Button("Analizza il link") { startLink() }
+                            .buttonStyle(.mbKey(led: MB.ledAmber))
                             .disabled(linkText.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                     Text("Durata massima: 10 minuti.")
@@ -79,20 +83,27 @@ struct AddSongView: View {
                 if working {
                     Section("Analisi in corso") {
                         ProgressView(value: progress)
-                        Text(stage)
+                            .tint(MB.ledAmber)
+                        HStack(spacing: 8) {
+                            MBLed(color: MB.ledAmber, size: 7)
+                            Text(stage).font(MB.label(15))
+                        }
                     }
                 }
 
                 if let errorMessage {
                     Section {
-                        Text(errorMessage).foregroundStyle(.red)
+                        Text(errorMessage).font(MB.label(15)).foregroundStyle(MB.ledRed)
                         if pendingJobID != nil {
                             Button("Riprova") { retry() }
+                                .buttonStyle(.mbKey(led: MB.ledRed))
                         }
                     }
                 }
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .mbChassis()
             .navigationTitle("Nuovo brano")
             .inlineNavigationTitle()
             .toolbar {

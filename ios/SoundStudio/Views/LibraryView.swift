@@ -32,11 +32,17 @@ struct LibraryView: View {
                 ChordSheetView(songID: selection)
                     .id(selection)
             } else {
-                ContentUnavailableView(
-                    "Scegli un brano",
-                    systemImage: "music.note",
-                    description: Text("Seleziona un brano dalla libreria o aggiungine uno nuovo.")
-                )
+                VStack(spacing: 14) {
+                    Image(systemName: "music.note").font(.system(size: 40)).foregroundStyle(MB.ledAmber)
+                    Text("SCEGLI UN BRANO").font(MB.display(34)).tracking(2).foregroundStyle(MB.print)
+                    Text("Seleziona un brano dalla libreria o aggiungine uno nuovo.")
+                        .font(MB.label(16)).foregroundStyle(MB.printDim).multilineTextAlignment(.center)
+                    Button("Nuovo brano") { showAdd = true }
+                        .buttonStyle(.mbKey(led: MB.ledAmber, size: 18))
+                }
+                .padding()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .mbChassis()
             }
         }
         .sheet(isPresented: $showAdd) {
@@ -65,8 +71,27 @@ struct LibraryView: View {
         }
     }
 
-    @ViewBuilder
     private var sidebar: some View {
+        sidebarList
+            .scrollContentBackground(.hidden)
+            .mbChassis()
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: 12) {
+                    MBBrand()
+                    MBEngraved()
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(MB.chassisTop)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                MBDeboss().padding(.vertical, 10).frame(maxWidth: .infinity)
+            }
+    }
+
+    @ViewBuilder
+    private var sidebarList: some View {
         if library.songs.isEmpty {
             ContentUnavailableView {
                 Label("Nessun brano", systemImage: "music.note.list")
@@ -74,18 +99,20 @@ struct LibraryView: View {
                 Text("Aggiungi un file audio o un link per creare il primo spartito con accordi e testo.")
             } actions: {
                 Button("Aggiungi brano") { showAdd = true }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.mbKey(led: MB.ledAmber))
             }
         } else {
             List(selection: $selection) {
                 ForEach(library.songs) { song in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(song.title).font(.headline)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(song.title).font(MB.label(18)).foregroundStyle(MB.print)
                         Text("\(ChordTheory.transpose(song.key, by: song.transpose))  ·  \(Int(song.bpm.rounded())) BPM")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .font(MB.label(13))
+                            .tracking(0.8)
+                            .foregroundStyle(MB.printDim)
                     }
                     .padding(.vertical, 2)
+                    .listRowBackground(selection == song.id ? AnyView(selectedRow) : AnyView(Color.clear))
                     .tag(song.id)
                     .contextMenu {
                         renameButton(song)
@@ -98,6 +125,17 @@ struct LibraryView: View {
                 }
             }
         }
+    }
+
+    /// Riga selezionata: vano incassato con LED blu.
+    private var selectedRow: some View {
+        HStack {
+            MBLed(color: MB.ledBlue, size: 6).padding(.leading, 6)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .mbRecess()
+        .padding(.vertical, 2)
     }
 
     private func renameButton(_ song: Song) -> some View {
@@ -137,6 +175,8 @@ struct InfoView: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .mbChassis()
             .navigationTitle("Informazioni")
             .inlineNavigationTitle()
             .toolbar {

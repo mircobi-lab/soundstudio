@@ -5,7 +5,7 @@ struct ChordDiagramView: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Text(label).font(.title2.bold())
+            Text(label).font(MB.bold(26)).foregroundStyle(MB.ledAmber)
             if let voicing = GuitarChords.voicing(for: label) {
                 GuitarDiagramView(voicing: voicing)
                     .frame(width: 130, height: 150)
@@ -52,13 +52,13 @@ struct GuitarDiagramView: View {
                 grid.move(to: CGPoint(x: left, y: y))
                 grid.addLine(to: CGPoint(x: left + width, y: y))
             }
-            context.stroke(grid, with: .color(.secondary), lineWidth: 1)
+            context.stroke(grid, with: .color(MB.tick), lineWidth: 1)
 
             if baseFret == 1 {
                 var nut = Path()
                 nut.move(to: CGPoint(x: left, y: top))
                 nut.addLine(to: CGPoint(x: left + width, y: top))
-                context.stroke(nut, with: .color(.primary), lineWidth: 4)
+                context.stroke(nut, with: .color(MB.print), lineWidth: 4)
             } else {
                 context.draw(Text("\(baseFret)").font(.caption2),
                              at: CGPoint(x: left - 13, y: top + fretGap / 2))
@@ -74,7 +74,7 @@ struct GuitarDiagramView: View {
                     let row = CGFloat(fret - baseFret)
                     let y = top + (row + 0.5) * fretGap
                     let dot = CGRect(x: x - 7, y: y - 7, width: 14, height: 14)
-                    context.fill(Path(ellipseIn: dot), with: .color(.accentColor))
+                    context.fill(Path(ellipseIn: dot), with: .color(MB.ledAmber))
                 }
             }
         }

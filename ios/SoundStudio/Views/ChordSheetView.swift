@@ -56,6 +56,7 @@ struct ChordSheetView: View {
                     }
                     .padding()
                 }
+                .background(MB.recess)
                 .onChange(of: currentLine) { _, newValue in
                     guard player.isPlaying, let newValue, newValue < song.lines.count else { return }
                     withAnimation(.easeInOut(duration: 0.3)) {
@@ -63,9 +64,11 @@ struct ChordSheetView: View {
                     }
                 }
             }
-            Divider()
+            MBEngraved()
             controls(song)
+                .background(LinearGradient(colors: [Color(hex: 0x18191B), Color(hex: 0x0D0D0E)], startPoint: .top, endPoint: .bottom))
         }
+        .mbChassis()
         .navigationTitle(song.title)
         .inlineNavigationTitle()
         .toolbar {
@@ -129,34 +132,51 @@ struct ChordSheetView: View {
         }
         .overlay {
             if let busyMessage {
-                ProgressView(busyMessage)
-                    .padding(24)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                HStack(spacing: 12) {
+                    MBLed(color: MB.ledAmber, size: 9)
+                    Text(busyMessage).font(MB.label(16)).foregroundStyle(MB.print)
+                }
+                .padding(22)
+                .background(MB.chassis, in: RoundedRectangle(cornerRadius: 4))
+                .overlay(RoundedRectangle(cornerRadius: 4).stroke(MB.keyEdge, lineWidth: 1))
+                .shadow(color: .black.opacity(0.7), radius: 20)
             }
         }
     }
 
     private func header(_ song: Song) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 16) {
+            Text(song.title.uppercased())
+                .font(MB.display(30))
+                .tracking(1.8)
+                .foregroundStyle(MB.print)
+                .lineLimit(1)
+            HStack(spacing: 6) {
                 if !song.key.isEmpty {
-                    Text("Tonalità \(ChordTheory.transpose(song.key, by: song.transpose))")
+                    MBChip(text: "Tonalità \(ChordTheory.transpose(song.key, by: song.transpose))", size: 14)
                 }
-                Text("\(Int(song.bpm.rounded())) BPM")
-                if song.capo > 0 { Text("Capo \(song.capo)") }
+                MBTag(text: "\(Int(song.bpm.rounded())) BPM")
+                if song.capo > 0 { MBTag(text: "Capo \(song.capo)") }
+                MBTag(text: song.chordMode == .advanced ? "Accordi avanzati" : "Accordi semplici")
                 Spacer()
             }
-            .font(.subheadline.weight(.medium))
             if !song.hasVocals {
-                Text("Nessuna voce rilevata: solo accordi.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                notice("Nessuna voce rilevata: solo accordi.")
             } else if !song.lyricsReliable {
-                Text("Lingua non supportata: il testo è indicativo e modificabile.")
-                    .font(.footnote).foregroundStyle(.orange)
+                notice("Lingua non supportata: il testo è indicativo e modificabile.")
             }
         }
         .padding(.horizontal)
-        .padding(.vertical, 8)
+        .padding(.top, 10)
+        .padding(.bottom, 10)
+    }
+
+    private func notice(_ text: String) -> some View {
+        HStack(spacing: 8) {
+            MBLed(color: MB.ledAmber, size: 7)
+            Text(text).font(MB.label(14)).foregroundStyle(MB.printDim)
+        }
+        .padding(.top, 4)
     }
 
     private func lineView(_ song: Song, _ lineIndex: Int, _ line: SheetLine, isCurrent: Bool) -> some View {
@@ -165,10 +185,14 @@ struct ChordSheetView: View {
             ForEach(Array(line.tokens.enumerated()), id: \.element.id) { tokenIndex, token in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(token.chord.map { ChordTheory.display($0, transpose: song.transpose, capo: song.capo) } ?? " ")
-                        .font(.system(.headline, design: .rounded).weight(.bold))
-                        .foregroundStyle(tokenIndex == active ? Color.orange : Color.accentColor)
+                        .font(MB.bold(19))
+                        .foregroundStyle(tokenIndex == active ? MB.chipText : MB.ledAmber)
+                        .padding(.horizontal, tokenIndex == active ? 4 : 0)
+                        .background(tokenIndex == active ? MB.ledAmber : Color.clear, in: RoundedRectangle(cornerRadius: 2))
+                        .shadow(color: MB.ledAmber.opacity(0.45), radius: 6)
                     Text(token.text.isEmpty ? " " : token.text)
-                        .font(.title3)
+                        .font(MB.label(23))
+                        .foregroundStyle(MB.print)
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { editing = TokenRef(line: lineIndex, token: tokenIndex) }
@@ -176,8 +200,13 @@ struct ChordSheetView: View {
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(isCurrent ? Color.accentColor.opacity(0.14) : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 8))
+        .background(isCurrent ? MB.ledAmber.opacity(0.09) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 2))
+        .overlay(alignment: .leading) {
+            if isCurrent {
+                Rectangle().fill(MB.ledAmber).frame(width: 3).shadow(color: MB.ledAmber, radius: 5)
+            }
+        }
     }
 
     private func controls(_ song: Song) -> some View {
@@ -192,16 +221,16 @@ struct ChordSheetView: View {
                 Spacer()
                 Text(timeString(song.duration)).monospacedDigit()
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .font(MB.thin(15))
+            .foregroundStyle(MB.printDim)
 
             HStack(spacing: 18) {
                 Button { player.toggle() } label: {
-                    Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                        .font(.system(size: 46))
+                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 22))
+                        .frame(width: 34, height: 30)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(Color.accentColor)
+                .buttonStyle(.mbKey(led: MB.ledGreen, on: player.isPlaying))
                 .keyboardShortcut(.space, modifiers: [])
                 .help("Riproduci / pausa (barra spaziatrice)")
                 .accessibilityLabel(player.isPlaying ? "Pausa" : "Riproduci")
@@ -212,7 +241,13 @@ struct ChordSheetView: View {
                     }
                 } label: {
                     Label("\(Int((player.rate * 100).rounded()))%", systemImage: "tortoise")
+                        .font(MB.label(16))
+                        .foregroundStyle(MB.print)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .mbRecess()
                 }
+                .menuIndicator(.hidden)
 
                 Spacer()
 
@@ -229,19 +264,22 @@ struct ChordSheetView: View {
 
     private func stepper(title: String, value: Int, range: ClosedRange<Int>, set: @escaping (Int) -> Void) -> some View {
         VStack(spacing: 2) {
-            Text(title).font(.caption2).foregroundStyle(.secondary)
+            Text(title.uppercased()).font(MB.label(11)).tracking(1.5).foregroundStyle(MB.printDim)
             HStack(spacing: 6) {
-                Button { set(max(range.lowerBound, value - 1)) } label: { Image(systemName: "minus.circle") }
-                    .buttonStyle(.borderless)
+                Button { set(max(range.lowerBound, value - 1)) } label: { Image(systemName: "minus").frame(width: 12, height: 14) }
+                    .buttonStyle(.mbKey(led: nil, size: 14))
                     .disabled(value <= range.lowerBound)
+                    .opacity(value <= range.lowerBound ? 0.35 : 1)
                 Text(title == "Tono" && value > 0 ? "+\(value)" : "\(value)")
+                    .font(MB.thin(24))
                     .monospacedDigit()
-                    .frame(minWidth: 24)
-                Button { set(min(range.upperBound, value + 1)) } label: { Image(systemName: "plus.circle") }
-                    .buttonStyle(.borderless)
+                    .foregroundStyle(MB.print)
+                    .frame(minWidth: 28)
+                Button { set(min(range.upperBound, value + 1)) } label: { Image(systemName: "plus").frame(width: 12, height: 14) }
+                    .buttonStyle(.mbKey(led: nil, size: 14))
                     .disabled(value >= range.upperBound)
+                    .opacity(value >= range.upperBound ? 0.35 : 1)
             }
-            .font(.title3)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
@@ -395,6 +433,8 @@ struct TokenEditor: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .mbChassis()
             .navigationTitle("Correggi")
             .inlineNavigationTitle()
             .toolbar {
