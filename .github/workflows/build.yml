@@ -1,0 +1,78 @@
+# Compila SoundStudio su GitHub a ogni aggiornamento:
+#  - app per Mac (universale, firma ad hoc) pubblicata nella pagina Releases
+#  - app per iPhone/iPad compilata per il simulatore, come controllo (per l'App Store serve la firma Apple, vedi README)
+#  - controllo della sintassi del server Python
+name: build
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apple:
+    name: Mac e iPhone
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Genera il progetto Xcode
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+      - name: App per Mac (universale)
+        run: |
+          cd ios
+          xcodebuild -project SoundStudio.xcodeproj -target SoundStudioMac -configuration Release \
+            SYMROOT="$PWD/build" ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build | xcpretty || exit ${PIPESTATUS[0]}
+      - name: App per iPhone e iPad (simulatore, controllo)
+        run: |
+          cd ios
+          xcodebuild -project SoundStudio.xcodeproj -target SoundStudio -configuration Debug -sdk iphonesimulator \
+            SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build | xcpretty || exit ${PIPESTATUS[0]}
+      - name: Comprimi l'app per Mac
+        run: |
+          cd ios/build/Release
+          codesign --force --deep -s - SoundStudio.app
+          ditto -c -k --keepParent SoundStudio.app "$GITHUB_WORKSPACE/SoundStudio-mac.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: SoundStudio-mac.zip
+
+  server:
+    name: Server (controllo)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - run: python -m py_compile server/app/*.py
+
+  release:
+    name: Pubblica in Releases
+    if: github.ref == 'refs/heads/main'
+    needs: [apple, server]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          name: SoundStudio 1.0.${{ github.run_number }}
+          body: |
+            Compilato automaticamente da GitHub dal commit ${{ github.sha }}.
+            - SoundStudio-mac.zip: app per Mac (Apple Silicon e Intel, macOS 14 o successivo). Al primo avvio: clic destro > Apri.
+            Per analizzare i brani l'app ha bisogno del server (cartella server/) e dell'indirizzo impostato in ios/SoundStudio/App/AppConfig.swift.
+            La versione per iPhone e iPad va firmata con il tuo account Apple Developer e caricata con Xcode (vedi README).
+          files: SoundStudio-mac.zip
