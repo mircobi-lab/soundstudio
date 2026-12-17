@@ -16,6 +16,8 @@ jobs:
   apple:
     name: Mac e iPhone
     runs-on: macos-latest
+    env:
+      FIRMA: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.MACOS_CERT_P12 != '' && secrets.APPLE_APP_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
     steps:
       - uses: actions/checkout@v4
       - name: Genera il progetto Xcode
@@ -54,15 +56,29 @@ jobs:
         with:
           name: schermate
           path: shot-*.png
+      - name: Firma Developer ID e notarizzazione Apple
+        if: env.FIRMA == 'true'
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          cd "ios/build/Release"
+          bash "$GITHUB_WORKSPACE/.github/firma-mac.sh" "SoundStudio" "com.mbstudio91.soundstudio" "0.1.${{ github.run_number }}" "SoundStudio.app"
       - name: Comprimi l'app per Mac
         run: |
           cd ios/build/Release
-          codesign --force --deep -s - SoundStudio.app
+          [ "$FIRMA" = true ] || codesign --force --deep -s - SoundStudio.app
           ditto -c -k --keepParent SoundStudio.app "$GITHUB_WORKSPACE/SoundStudio-mac.zip"
+          if [ -f SoundStudio-mac.pkg ]; then cp SoundStudio-mac.pkg "$GITHUB_WORKSPACE/"; fi
       - uses: actions/upload-artifact@v4
         with:
           name: mac
-          path: SoundStudio-mac.zip
+          path: |
+            SoundStudio-mac.zip
+            SoundStudio-mac.pkg
 
   server:
     name: Server (controllo)
@@ -98,9 +114,11 @@ jobs:
           body: |
             Compilato automaticamente da GitHub dal commit ${{ github.sha }}.
             - SoundStudio-web.html: versione nel browser, riconosce accordi, tempo e tonalità direttamente sul computer (nessun server). Doppio clic per aprirla.
-            - SoundStudio-mac.zip: app per Mac (Apple Silicon e Intel, macOS 14 o successivo). Al primo avvio: clic destro > Apri.
+            - SoundStudio-mac.zip: app per Mac (Apple Silicon e Intel, macOS 14 o successivo).
+            - SoundStudio-mac.pkg: la stessa app in un installer firmato e notarizzato da Apple (se manca, la versione non è firmata: al primo avvio clic destro > Apri).
             Per analizzare i brani l'app ha bisogno del server (cartella server/) e dell'indirizzo impostato in ios/SoundStudio/App/AppConfig.swift.
             La versione per iPhone e iPad va firmata con il tuo account Apple Developer e caricata con Xcode (vedi README).
           files: |
             SoundStudio-mac.zip
+            SoundStudio-mac.pkg
             SoundStudio-web.html
